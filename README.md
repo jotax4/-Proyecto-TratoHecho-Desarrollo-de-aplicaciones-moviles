@@ -2,6 +2,14 @@
 
 **Trato Hecho** es una aplicación Android desarrollada en Kotlin que permite la gestión de clientes y cotizaciones/tratos comerciales con un enfoque *offline-first*. La aplicación garantiza el almacenamiento local permanente de la información y cuenta con una simulación de sincronización para enviar datos a un servidor remoto.
 
+
+
+## Video Pitch — Cierre Asignatura DSY1105
+Presentación ejecutiva de **Trato Hecho: Cotizaciones Móviles** (Consultora Prismatec Ltda.), detallando el contexto del caso de negocio, arquitectura híbrida *Offline-First* (Room + Retrofit + Spring Boot + MySQL), integración con indicadores económicos (UF/Dólar) y matriz de roles multi-tenant[cite: 1, 2, 3, 4].
+
+* **Ver Video Pitch:** [VideoPitchTratoHecho 2026-12-01 192443.mp4](./VideoPitchTratoHecho%202026-12-01%20192443.mp4)[cite: 5]
+* **Autor:** Juanjosé Mardones[cite: 4]
+
 ---
 
 ## Integrantes del Equipo

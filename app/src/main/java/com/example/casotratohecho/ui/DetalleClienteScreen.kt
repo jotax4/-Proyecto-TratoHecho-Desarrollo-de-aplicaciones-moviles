@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.outlined.AccountBox
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Create
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Refresh
@@ -62,6 +63,8 @@ fun DetalleClienteScreen(
     onAgregarCotizacionClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
     val clientes by clienteViewModel.clientes.collectAsStateWithLifecycle()
     val cliente = clientes.find { it.id == clienteId }
 
@@ -69,13 +72,71 @@ fun DetalleClienteScreen(
         cotizacionViewModel.getCotizacionesPorCliente(clienteId)
     }
     val cotizaciones by cotizacionesState.collectAsStateWithLifecycle()
+    val cotizacionAEliminar by cotizacionViewModel.cotizacionAEliminar.collectAsStateWithLifecycle()
+    val successMessage by cotizacionViewModel.successMessage.collectAsStateWithLifecycle()
+    val errorMessage by cotizacionViewModel.errorMessage.collectAsStateWithLifecycle()
+
     val montoTotal = remember(cotizaciones) { cotizaciones.sumOf { it.monto } }
 
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
 
+    // Feedback visual tras eliminar o ante error
+    LaunchedEffect(successMessage) {
+        successMessage?.let { mensaje ->
+            snackbarHostState.showSnackbar(mensaje)
+            cotizacionViewModel.limpiarMensajeExito()
+        }
+    }
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let { mensaje ->
+            snackbarHostState.showSnackbar(mensaje)
+            cotizacionViewModel.limpiarError()
+        }
+    }
+
+    // Diálogo de confirmación para eliminar cotización
+    cotizacionAEliminar?.let { cotizacion ->
+        AlertDialog(
+            onDismissRequest = { cotizacionViewModel.cancelarEliminarCotizacion() },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "Eliminar Cotización",
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Text(
+                    text = "¿Estás seguro de que deseas eliminar \"${cotizacion.descripcion}\" por ${formatearMonto(cotizacion.monto)}? Esta acción no se puede deshacer.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { cotizacionViewModel.confirmarEliminarCotizacion() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Eliminar", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { cotizacionViewModel.cancelarEliminarCotizacion() }) {
+                    Text("Cancelar", fontWeight = FontWeight.Medium)
+                }
+            }
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -206,7 +267,12 @@ fun DetalleClienteScreen(
                 }
             } else {
                 items(cotizaciones, key = { it.id }) { cotizacion ->
-                    CotizacionCard(cotizacion = cotizacion)
+                    CotizacionCard(
+                        cotizacion = cotizacion,
+                        onEliminarClick = {
+                            cotizacionViewModel.solicitarEliminarCotizacion(cotizacion)
+                        }
+                    )
                 }
             }
         }
@@ -553,7 +619,10 @@ private fun EmptyCotizacionesState(onAgregarCotizacionClick: () -> Unit) {
 }
 
 @Composable
-fun CotizacionCard(cotizacion: Cotizacion) {
+fun CotizacionCard(
+    cotizacion: Cotizacion,
+    onEliminarClick: () -> Unit
+) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val estadoNormalizado = cotizacion.estado.trim().lowercase()
 
@@ -631,30 +700,46 @@ fun CotizacionCard(cotizacion: Cotizacion) {
                     color = primaryColor
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (cotizacion.sincronizado) StatusApprovedBg else StatusPendingBg
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (cotizacion.sincronizado) StatusApprovedBg else StatusPendingBg
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (cotizacion.sincronizado) {
+                                    Icons.Outlined.CheckCircle
+                                } else {
+                                    Icons.Outlined.Refresh
+                                },
+                                contentDescription = null,
+                                tint = if (cotizacion.sincronizado) StatusApprovedText else StatusPendingText,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (cotizacion.sincronizado) "Sincronizado" else "Pendiente",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (cotizacion.sincronizado) StatusApprovedText else StatusPendingText
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    IconButton(
+                        onClick = onEliminarClick,
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
-                            imageVector = if (cotizacion.sincronizado) {
-                                Icons.Outlined.CheckCircle
-                            } else {
-                                Icons.Outlined.Refresh
-                            },
-                            contentDescription = null,
-                            tint = if (cotizacion.sincronizado) StatusApprovedText else StatusPendingText,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (cotizacion.sincronizado) "Sincronizado" else "Pendiente",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (cotizacion.sincronizado) StatusApprovedText else StatusPendingText
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = "Eliminar Cotización",
+                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }

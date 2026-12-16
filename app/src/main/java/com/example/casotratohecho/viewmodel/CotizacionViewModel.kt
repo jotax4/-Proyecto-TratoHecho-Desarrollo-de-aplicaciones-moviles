@@ -41,12 +41,19 @@ class CotizacionViewModel(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    // NUEVO: Feedback visual tras eliminar o guardar
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
+    // NUEVO: Controla qué cotización está pendiente de confirmar eliminación
+    private val _cotizacionAEliminar = MutableStateFlow<Cotizacion?>(null)
+    val cotizacionAEliminar: StateFlow<Cotizacion?> = _cotizacionAEliminar.asStateFlow()
+
     fun seleccionarCliente(clienteId: Int) {
         _clienteIdActual.value = clienteId
         sincronizarCotizaciones(clienteId)
     }
 
-    // Mantiene compatibilidad con tu llamada actual en UI
     fun getCotizacionesPorCliente(clienteId: Int): StateFlow<List<Cotizacion>> {
         if (_clienteIdActual.value != clienteId) {
             seleccionarCliente(clienteId)
@@ -82,12 +89,30 @@ class CotizacionViewModel(
         }
     }
 
+    // NUEVO: Paso 1 — Abre el diálogo guardando la cotización seleccionada
+    fun solicitarEliminarCotizacion(cotizacion: Cotizacion) {
+        _cotizacionAEliminar.value = cotizacion
+    }
+
+    // NUEVO: Paso 2A — Cancela y cierra el diálogo
+    fun cancelarEliminarCotizacion() {
+        _cotizacionAEliminar.value = null
+    }
+
+    // NUEVO: Paso 2B — Confirma y ejecuta la eliminación
+    fun confirmarEliminarCotizacion() {
+        val cotizacion = _cotizacionAEliminar.value ?: return
+        _cotizacionAEliminar.value = null
+        eliminarCotizacion(cotizacion)
+    }
+
     fun eliminarCotizacion(cotizacion: Cotizacion) {
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
             try {
                 repository.eliminarCotizacion(cotizacion)
+                _successMessage.value = "Cotización eliminada correctamente"
             } catch (e: Exception) {
                 _errorMessage.value = "Error al eliminar cotización: ${e.localizedMessage}"
             } finally {
@@ -113,6 +138,10 @@ class CotizacionViewModel(
 
     fun limpiarError() {
         _errorMessage.value = null
+    }
+
+    fun limpiarMensajeExito() {
+        _successMessage.value = null
     }
 }
 
